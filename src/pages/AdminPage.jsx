@@ -1,14 +1,3 @@
-// ============================================================
-// AdminPage.jsx — админ-панель (маршрут /admin).
-//
-// ЧТО ДОБАВЛЕНО (задача 1):
-//   - Третья вкладка «📰 Новости» и работа с массивом news через
-//     useFirestoreData("news", defaultNews).
-//   - Карточка новости — AdminNewsCard (заголовок + картинка + подпись).
-//   - Сброс к дефолтным теперь трогает и новости.
-// Остальное (авторизация, объявления, документы) — без изменений.
-// ============================================================
-
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useFirestoreData } from "../hooks/useFirestoreData";
@@ -106,17 +95,6 @@ const AdminPage = () => {
     };
 
     // ============================================================
-    // СБРОС
-    // ============================================================
-    const handleReset = () => {
-        if (window.confirm("Сбросить ВСЕ данные к начальным?")) {
-            setItems(defaultItems);
-            setDocuments(defaultDocuments);
-            setNews(defaultNews);
-        }
-    };
-
-    // ============================================================
     // ВЫХОД
     // ============================================================
     const handleLogout = () => {
@@ -144,9 +122,6 @@ const AdminPage = () => {
                     <Link to="/" className="admin-btn admin-btn--back">
                         ← Вернуться на сайт
                     </Link>
-                    <button className="admin-btn admin-btn--reset" onClick={handleReset}>
-                        Сбросить к дефолтным
-                    </button>
                     <button className="admin-btn admin-btn--logout" onClick={handleLogout}>
                         Выйти 🔓
                     </button>
