@@ -1,12 +1,58 @@
-# React + Vite
+# СНТ «Кварц»
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+[Открыть сайт · снткварц.рф](https://xn--80adxlsbi0b.xn--p1ai/)
 
-Currently, two official plugins are available:
+Сайт садового товарищества с панелью управления. Садоводы читают новости и объявления, находят документы и контакты правления. Редакторы обновляют материалы прямо в браузере без правки кода и повторной сборки сайта.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+<p align="center">
+  <a href="docs/screenshots/desktop.webp"><img src="docs/screenshots/desktop.webp" width="72%" alt="Главная страница СНТ «Кварц» на компьютере"></a>
+  <a href="docs/screenshots/mobile.webp"><img src="docs/screenshots/mobile.webp" width="23%" alt="Главная страница на телефоне"></a>
+</p>
 
-## Expanding the ESLint configuration
+<p align="center"><em>Главная страница на компьютере и телефоне. На скриншотах показаны демонстрационные материалы.</em></p>
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Как обновляются объявления
+
+1. Администратор входит по электронной почте и паролю через Firebase Authentication. Панель проверяет права пользователя в Firestore.
+2. В разделе «Объявления» администратор добавляет запись, редактирует текст или удаляет устаревшее объявление.
+3. После паузы в наборе текста в 400 мс приложение отправляет изменения в Firestore. Несколько быстрых правок объединяются в одну запись.
+4. Открытые страницы получают обновление через подписку `onSnapshot`. Посетителям не нужно перезагружать вкладку.
+
+Так же устроено управление новостями и документами. Для каждого раздела в Firestore хранится отдельный документ с массивом `items`. При одновременной правке одного раздела двумя редакторами более поздняя запись может перезаписать предыдущую.
+
+## Устройство проекта
+
+**Интерфейс** собран на React и JavaScript. React Router разделяет публичную страницу и панель управления. Для оформления используются CSS и Tailwind CSS. Vite собирает статические файлы для GitHub Pages.
+
+| Часть проекта | Где смотреть |
+| --- | --- |
+| Главная страница и разделы сайта | [Main.jsx](src/components/Main.jsx) |
+| Проверка доступа и управление публикациями | [AdminPage.jsx](src/pages/AdminPage.jsx) |
+| Формы редактирования | [components/admin](src/components/admin) |
+| Подписка на данные и автосохранение | [useFirestoreData.js](src/hooks/useFirestoreData.js) |
+| Инициализация Firebase и локальный кэш | [firebase.js](src/firebase.js) |
+| Серверные правила доступа | [firestore.rules](firestore.rules) |
+
+## Локальный запуск
+
+Понадобятся Node.js и npm.
+
+```sh
+git clone https://github.com/Kwazzota/kwarz-.git
+cd kwarz-
+npm ci
+```
+
+**Для разработки используй отдельный проект Firebase.** В репозитории указана конфигурация действующего сайта. Перед запуском замени `firebaseConfig` в [src/firebase.js](src/firebase.js) на конфигурацию своего веб-приложения.
+
+1. Включи вход по почте и паролю в Firebase Authentication и создай тестового пользователя.
+2. Создай базу Cloud Firestore и опубликуй в ней [правила проекта](firestore.rules).
+3. В консоли Firestore создай документ `admins/{uid}`, где `{uid}` — идентификатор тестового пользователя. Добавь поле `active` типа `boolean` со значением `true`.
+
+```sh
+npm run dev
+```
+
+Открой адрес из терминала. Для входа в панель добавь к нему `/#/admin`. Пока в базе нет материалов, интерфейс показывает [начальные данные](src/data/defaultData.js).
+
+Для проверки сборки выполни `npm run build`, затем `npm run preview`.
