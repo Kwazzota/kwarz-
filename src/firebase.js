@@ -14,6 +14,7 @@
 // Офлайн-кэш Firestore — без изменений.
 // ============================================================
 
+import { getAuth } from "firebase/auth";
 import { initializeApp } from "firebase/app";
 import {
     getFirestore,
@@ -33,6 +34,7 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
+export const auth = getAuth(app);
 
 // Firestore с офлайн-кэшем (как было)
 let db;

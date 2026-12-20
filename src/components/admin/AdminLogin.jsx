@@ -1,75 +1,42 @@
-// ============================================================
-// AdminLogin.jsx
-// Экран ввода пароля. Показывается ВМЕСТО админки,
-// пока пользователь не введёт правильный пароль.
-//
-// Как работает:
-//   1. Пользователь заходит на /admin → видит форму пароля.
-//   2. Вводит пароль → проверяется с ADMIN_PASSWORD.
-//   3. Если верно → sessionStorage.setItem("admin_auth", "true").
-//   4. AdminPage проверяет sessionStorage: если "true" → показывает админку.
-//   5. При закрытии вкладки sessionStorage очищается → нужно вводить снова.
-//
-// ВАЖНО: это НЕ настоящая безопасность (пароль виден в коде).
-// Это защита от случайных пользователей. Для настоящей защиты
-// нужен бэкенд с авторизацией.
-// ============================================================
-
 import { useState } from "react";
+import { browserSessionPersistence, setPersistence, signInWithEmailAndPassword } from "firebase/auth";
+import { auth } from "../../firebase";
 
-// Пароль для входа. Измените на свой.
-const ADMIN_PASSWORD = "admin2026";
-
-const AdminLogin = ({ onSuccess }) => {
-    const [password, setPassword] = useState("");
+export default function AdminLogin() {
+    const [pending, setPending] = useState(false);
     const [error, setError] = useState(false);
 
-    const handleSubmit = (e) => {
-        e.preventDefault();
-
-        if (password === ADMIN_PASSWORD) {
-            // Пароль верный → записываем в sessionStorage.
-            // sessionStorage живёт пока открыта вкладка браузера.
-            // Закрыл вкладку → нужно вводить пароль заново.
-            sessionStorage.setItem("admin_auth", "true");
-            onSuccess(); // Сообщаем AdminPage, что можно показывать админку
-        } else {
-            // Пароль неверный → показываем ошибку
+    async function handleSubmit(event) {
+        event.preventDefault();
+        if (pending) return;
+        const form = new FormData(event.currentTarget);
+        setError(false);
+        setPending(true);
+        try {
+            await setPersistence(auth, browserSessionPersistence);
+            await signInWithEmailAndPassword(auth, form.get("email").trim(), form.get("password"));
+        } catch {
             setError(true);
-            setPassword("");
+        } finally {
+            setPending(false);
         }
-    };
+    }
 
     return (
         <div className="admin-login">
             <form className="admin-login__form" onSubmit={handleSubmit}>
-                <div className="admin-login__icon">🔒</div>
                 <h2 className="admin-login__title">Вход в админ-панель</h2>
-                <p className="admin-login__subtitle">Введите пароль для доступа</p>
-
-                <input
-                    type="password"
-                    className={`admin-login__input ${error ? "admin-login__input--error" : ""}`}
-                    value={password}
-                    onChange={(e) => {
-                        setPassword(e.target.value);
-                        setError(false); // Сбрасываем ошибку при вводе
-                    }}
-                    placeholder="Пароль..."
-                    autoFocus
-                />
-
-                {/* Сообщение об ошибке */}
-                {error && (
-                    <p className="admin-login__error">Неверный пароль. Попробуйте снова.</p>
-                )}
-
-                <button type="submit" className="admin-login__btn">
-                    Войти
+                <label htmlFor="admin-email">Электронная почта</label>
+                <input className="admin-login__input" type="email" name="email"
+                    id="admin-email" autoComplete="username" required />
+                <label htmlFor="admin-password">Пароль</label>
+                <input className="admin-login__input" type="password" name="password"
+                    id="admin-password" autoComplete="current-password" required />
+                {error && <p className="admin-login__error" role="alert">Не удалось войти. Проверьте данные и соединение.</p>}
+                <button type="submit" className="admin-login__btn" disabled={pending}>
+                    {pending ? "Входим…" : "Войти"}
                 </button>
             </form>
         </div>
     );
-};
-
-export default AdminLogin;
+}

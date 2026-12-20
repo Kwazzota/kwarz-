@@ -30,7 +30,7 @@ import { doc, setDoc, onSnapshot } from "firebase/firestore";
  * @param {Array}  defaultValue — дефолтные данные (если в облаке и кэше пусто)
  * @returns {{ data: Array, setData: Function, loading: boolean }}
  */
-export function useFirestoreData(docId, defaultValue) {
+export function useFirestoreData(docId, defaultValue, { editable = false } = {}) {
     const [data, setDataState] = useState(defaultValue);
     const [loading, setLoading] = useState(true);
 
@@ -83,7 +83,7 @@ export function useFirestoreData(docId, defaultValue) {
 
         const unsubscribe = onSnapshot(
             docRef,
-            async (docSnap) => {
+            (docSnap) => {
                 if (docSnap.exists()) {
                     const cloudData = docSnap.data().items;
                     lastCloudRef.current = JSON.stringify(cloudData);
@@ -95,8 +95,7 @@ export function useFirestoreData(docId, defaultValue) {
                         setDataState(cloudData);
                     }
                 } else {
-                    // Документа нет (самый первый запуск) — создаём
-                    await setDoc(docRef, { items: defaultValue });
+                    // До первой правки показываем данные по умолчанию.
                     lastCloudRef.current = JSON.stringify(defaultValue);
                     setDataState(defaultValue);
                 }
@@ -112,13 +111,13 @@ export function useFirestoreData(docId, defaultValue) {
         );
 
         return () => unsubscribe();
-    }, [docId]);
+    }, [docId, defaultValue]);
 
     // ============================================================
     // ЗАПИСЬ с задержкой (debounce) при изменении данных
     // ============================================================
     useEffect(() => {
-        if (loading) return; // пока первая загрузка — не пишем
+        if (!editable || loading || lastCloudRef.current === null) return; // пока первая загрузка — не пишем
 
         const currentJson = JSON.stringify(data);
         if (currentJson === lastCloudRef.current) {
@@ -134,7 +133,7 @@ export function useFirestoreData(docId, defaultValue) {
         }, 400); // ждём паузу 400 мс после последнего изменения
 
         return () => clearTimeout(timer);
-    }, [data, docId, loading, writeNow]);
+    }, [data, docId, editable, loading, writeNow]);
 
     // ============================================================
     // FLUSH: сохраняем «грязную» правку при закрытии/перезагрузке

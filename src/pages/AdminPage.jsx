@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useFirestoreData } from "../hooks/useFirestoreData";
 import { defaultItems, defaultDocuments, defaultNews } from "../data/defaultData";
@@ -7,18 +7,64 @@ import AdminDocumentCard from "../components/admin/AdminDocumentCard";
 import AdminNewsCard from "../components/admin/AdminNewsCard";
 import AdminLogin from "../components/admin/AdminLogin";
 
-const AdminPage = () => {
-    const [isAuthed, setIsAuthed] = useState(
-        () => sessionStorage.getItem("admin_auth") === "true"
-    );
+import { onAuthStateChanged, signOut } from "firebase/auth";
+import { doc, onSnapshot } from "firebase/firestore";
+import { auth, db } from "../firebase";
 
+const AdminPage = () => {
+    const [access, setAccess] = useState("checking");
+
+    useEffect(() => {
+        let stopRole;
+        const stopAuth = onAuthStateChanged(auth, (user) => {
+            stopRole?.();
+            if (!user) {
+                setAccess("login");
+                return;
+            }
+
+            setAccess("checking");
+            stopRole = onSnapshot(doc(db, "admins", user.uid),
+                { includeMetadataChanges: true },
+                (snapshot) => {
+                    if (snapshot.metadata.fromCache) {
+                        setAccess("offline");
+                        return;
+                    }
+                    setAccess(snapshot.data()?.active === true ? "allowed" : "denied");
+                },
+                () => setAccess("denied")
+            );
+        });
+        return () => {
+            stopAuth();
+            stopRole?.();
+        };
+    }, []);
+
+    if (access === "login") return <AdminLogin />;
+    if (access === "checking") return <p>Проверяем права доступа…</p>;
+    if (access !== "allowed") {
+        return (
+            <div className="admin-login">
+                <p role="alert">{access === "offline"
+                    ? "Ожидаем подтверждения прав от сервера…"
+                    : "Нет доступа к панели управления."}</p>
+                <button onClick={() => signOut(auth)}>Выйти</button>
+            </div>
+        );
+    }
+    return <AdminPanel />;
+};
+
+const AdminPanel = () => {
     // --- Данные ---
     const { data: items, setData: setItems, loading: itemsLoading } =
-        useFirestoreData("announcements", defaultItems);
+        useFirestoreData("announcements", defaultItems, { editable: true });
     const { data: documents, setData: setDocuments, loading: docsLoading } =
-        useFirestoreData("documents", defaultDocuments);
+        useFirestoreData("documents", defaultDocuments, { editable: true });
     const { data: news, setData: setNews, loading: newsLoading } =
-        useFirestoreData("news", defaultNews);
+        useFirestoreData("news", defaultNews, { editable: true });
 
     const [activeTab, setActiveTab] = useState("announcements");
 
@@ -94,17 +140,8 @@ const AdminPage = () => {
         ]);
     };
 
-    // ============================================================
-    // ВЫХОД
-    // ============================================================
-    const handleLogout = () => {
-        sessionStorage.removeItem("admin_auth");
-        setIsAuthed(false);
-    };
 
-    if (!isAuthed) {
-        return <AdminLogin onSuccess={() => setIsAuthed(true)} />;
-    }
+    const handleLogout = () => signOut(auth);
 
     if (itemsLoading || docsLoading || newsLoading) {
         return (
